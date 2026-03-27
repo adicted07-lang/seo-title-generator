@@ -38,6 +38,31 @@
                             <option value="B2B Professional">B2B Professional</option>
                         </select>
                     </div>
+                    <div class="input-wrapper select-wrapper" style="align-items: flex-start;">
+                        <i class="ph ph-translate input-icon" style="margin-top: 1rem;"></i>
+                        <select id="language-select" class="tone-select">
+                            <option value="English">English</option>
+                            <option value="Spanish">Spanish</option>
+                            <option value="French">French</option>
+                            <option value="German">German</option>
+                            <option value="Portuguese">Portuguese</option>
+                            <option value="Italian">Italian</option>
+                            <option value="Dutch">Dutch</option>
+                            <option value="Russian">Russian</option>
+                            <option value="Japanese">Japanese</option>
+                            <option value="Korean">Korean</option>
+                            <option value="Chinese (Simplified)">Chinese (Simplified)</option>
+                            <option value="Chinese (Traditional)">Chinese (Traditional)</option>
+                            <option value="Arabic">Arabic</option>
+                            <option value="Hindi">Hindi</option>
+                            <option value="Turkish">Turkish</option>
+                            <option value="Polish">Polish</option>
+                            <option value="Swedish">Swedish</option>
+                            <option value="Indonesian">Indonesian</option>
+                            <option value="Thai">Thai</option>
+                            <option value="Vietnamese">Vietnamese</option>
+                        </select>
+                    </div>
                 </div>
                 <button type="submit" id="generate-btn" class="full-width-btn">
                     <span class="btn-text">Generate Titles & Meta Descriptions</span>
@@ -102,6 +127,22 @@
                 </div>
                 <div class="info-text">Fully-written, ready-to-publish titles targeting highly specific variations (dates, niches, audiences).</div>
                 <ul id="pseo-list" class="title-list"></ul>
+            </div>
+        </section>
+
+        <section id="history-section" class="history-section hidden">
+            <div class="glass-panel">
+                <div class="history-header">
+                    <div style="display: flex; align-items: center; gap: 1rem;">
+                        <div class="icon-box" style="background: rgba(251, 191, 36, 0.1); color: #fbbf24;"><i class="ph ph-clock-counter-clockwise"></i></div>
+                        <h2 style="font-family: var(--font-heading); font-size: 1.5rem; font-weight: 600;">History</h2>
+                    </div>
+                    <button id="clear-history-btn" class="csv-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border-color: rgba(239, 68, 68, 0.2);">
+                        <i class="ph ph-trash"></i>
+                        <span>Clear All</span>
+                    </button>
+                </div>
+                <div id="history-list" class="history-list"></div>
             </div>
         </section>
     </main>

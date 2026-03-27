@@ -67,6 +67,8 @@ def generate_titles():
     url = data.get("url")
     tone = data.get("tone", "Default / Highly Engaging")
     
+    language = data.get("language", "English")
+
     if not url:
         return jsonify({"error": "URL is required"}), 400
         
@@ -80,23 +82,26 @@ def generate_titles():
         return jsonify({"error": f"Failed to fetch or parse the URL: {url}"}), 400
 
     # Construct the Prompt
+    language_instruction = f"IMPORTANT: ALL titles and meta descriptions MUST be written in {language}." if language != "English" else ""
+
     prompt = f"""
     You are an expert SEO specialist and copywriter. Analyze the following webpage content extracted from the URL ({url}):
-    
+
     Current Title: {scraped_data['title']}
     Meta Description: {scraped_data['description']}
     H1 Tags: {', '.join(scraped_data['h1'])}
     H2 Tags: {', '.join(scraped_data['h2'])}
     Content Snippet: {scraped_data['text']}
-    
+
     Tone of Voice Constraint: Ensure ALL generated titles and meta descriptions strictly adhere to the following tone: {tone}.
-    
-    Based on this content, generate exactly 5 high-impact titles AND matching highly converting meta descriptions (strictly under 155 characters) designed specifically for each of the following categories:
+    {language_instruction}
+
+    Based on this content, generate exactly 15 high-impact titles AND matching highly converting meta descriptions (strictly under 155 characters) designed specifically for each of the following categories:
     1. SEO (Search Engine Optimization): Traditional keyword-rich, click-worthy titles for Google Search (under 60 chars).
     2. AEO (Answer Engine Optimization): Question-based titles optimized for voice search and featured snippets (e.g., "What is...", "How to...").
     3. GEO (Generative Engine Optimization): Titles designed to be cited by AI Overviews like ChatGPT or Google SGE (authoritative, comprehensive, summary-focused).
     4. Programmatic SEO (pSEO): Generate actual, fully-written, ready-to-publish titles targeting highly specific long-tail variations related to this topic. Do NOT return templates like [Year] or [Location]; instead, insert highly realistic and diverse modifiers (specific sub-niches, dates, audiences, distinct uses) based on the context.
-    
+
     Return the response as a valid JSON object strictly matching this format. Your output MUST be an array of objects containing 'title' and 'description' keys. IMPORTANT: You must properly escape any double quotes inside your text strings (e.g., \\") to ensure the JSON is valid.
     {{
         "seo_titles": [
@@ -107,7 +112,7 @@ def generate_titles():
         "geo_titles": [ {{"title": "...", "description": "..."}} ],
         "pseo_titles": [ {{"title": "...", "description": "..."}} ]
     }}
-    IMPORTANT: Ensure every single section has exactly 5 objects.
+    IMPORTANT: Ensure every single section has exactly 15 objects.
     """
     
     try:

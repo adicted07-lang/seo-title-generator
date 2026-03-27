@@ -422,6 +422,80 @@ body {
     color: var(--accent-primary);
 }
 
+/* History Section */
+.history-section {
+    margin-top: 3rem;
+}
+
+.history-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+}
+
+.history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.history-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+    transition: all 0.2s ease;
+}
+
+.history-item:hover {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.15);
+}
+
+.history-item-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.history-url {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 0.4rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.history-meta {
+    display: flex;
+    gap: 1.25rem;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    flex-wrap: wrap;
+}
+
+.history-meta span {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.history-actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-left: 1rem;
+    flex-shrink: 0;
+}
+
+.history-view-btn {
+    white-space: nowrap;
+}
+
 @media (max-width: 900px) {
     .results-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -432,11 +506,15 @@ body {
     .results-grid {
         grid-template-columns: 1fr;
     }
-    
+
     .gradient-text {
         font-size: 2.5rem;
     }
-    
+
+    .input-row {
+        flex-direction: column;
+    }
+
     .input-wrapper {
         flex-direction: column;
         background: transparent;
@@ -444,7 +522,7 @@ body {
         padding: 0;
         gap: 1rem;
     }
-    
+
     #url-input {
         width: 100%;
         background: rgba(0, 0, 0, 0.4);
@@ -453,13 +531,23 @@ body {
         padding: 1rem;
         text-align: center;
     }
-    
+
     .input-icon {
         display: none;
     }
-    
+
     #generate-btn {
         width: 100%;
         justify-content: center;
+    }
+
+    .history-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.75rem;
+    }
+
+    .history-actions {
+        margin-left: 0;
     }
 }
