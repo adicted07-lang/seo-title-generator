@@ -7,8 +7,9 @@
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <!-- Phosphor Icons for high-end SVG icons -->
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
 </head>
 <body>
     <div class="glow-orb orb-1"></div>
@@ -17,8 +18,16 @@
 
     <main class="container">
         <header class="hero">
-            <h1 class="gradient-text">Programmatic Title Engine</h1>
-            <p class="subtitle">Generate high-impact SEO, AEO, and GEO titles for any URL instantly.</p>
+            <div class="hero-top-row">
+                <div></div>
+                <div>
+                    <h1 class="gradient-text">Programmatic Title Engine</h1>
+                    <p class="subtitle">Generate high-impact SEO, AEO, and GEO titles for any URL instantly.</p>
+                </div>
+                <button id="theme-toggle" class="theme-toggle" title="Toggle light/dark mode">
+                    <i class="ph ph-moon"></i>
+                </button>
+            </div>
         </header>
 
         <section class="input-section glass-panel">
@@ -72,19 +81,30 @@
             <div id="error-message" class="error-msg hidden"></div>
         </section>
 
-        <div id="loading-state" class="state-container hidden">
-            <div class="spinner"></div>
-            <p>Analyzing content and crafting optimal titles...</p>
+        <!-- Progress Bar -->
+        <div id="progress-section" class="progress-section hidden">
+            <div class="progress-info">
+                <span id="progress-label">Processing...</span>
+                <span id="progress-percent">0%</span>
+            </div>
+            <div class="progress-track">
+                <div id="progress-bar" class="progress-fill" style="width: 0%"></div>
+            </div>
+            <p id="progress-detail" class="progress-detail">Analyzing content and crafting optimal titles...</p>
         </div>
 
         <section id="results-section" class="results-grid hidden">
-            <div class="action-bar" style="grid-column: 1 / -1; display: flex; justify-content: flex-end; margin-bottom: -1rem;">
+            <div class="action-bar" style="grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 0.5rem; margin-bottom: -1rem;">
+                <button id="download-pdf-btn" class="csv-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border-color: rgba(239, 68, 68, 0.2);">
+                    <i class="ph ph-file-pdf"></i>
+                    <span>Export PDF</span>
+                </button>
                 <button id="download-csv-btn" class="csv-btn">
                     <i class="ph ph-download-simple"></i>
-                    <span>Export to CSV</span>
+                    <span>Export CSV</span>
                 </button>
             </div>
-            
+
             <!-- SEO Column -->
             <div class="result-column glass-panel">
                 <div class="column-header">
@@ -130,6 +150,25 @@
             </div>
         </section>
 
+        <!-- Competitor Analysis -->
+        <section id="competitor-section" class="competitor-section hidden">
+            <div class="glass-panel">
+                <div class="competitor-header">
+                    <div style="display: flex; align-items: center; gap: 1rem;">
+                        <div class="icon-box" style="background: rgba(56, 189, 248, 0.1); color: #38bdf8;"><i class="ph ph-binoculars"></i></div>
+                        <h2 style="font-family: var(--font-heading); font-size: 1.5rem; font-weight: 600;">Competitor Titles</h2>
+                        <span class="badge">Top Google Results</span>
+                    </div>
+                    <div id="competitor-loading" class="hidden" style="display:flex;align-items:center;gap:0.5rem;color:var(--text-secondary);font-size:0.85rem;">
+                        <i class="ph ph-spinner-gap ph-spin"></i> Fetching...
+                    </div>
+                </div>
+                <p id="competitor-query" class="info-text" style="margin-top:0.75rem;"></p>
+                <div id="competitor-list" class="competitor-list"></div>
+            </div>
+        </section>
+
+        <!-- History -->
         <section id="history-section" class="history-section hidden">
             <div class="glass-panel">
                 <div class="history-header">
