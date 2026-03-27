@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SEO & AEO Title Pro</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <!-- Phosphor Icons for high-end SVG icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+</head>
+<body>
+    <div class="glow-orb orb-1"></div>
+    <div class="glow-orb orb-2"></div>
+    <div class="glow-orb orb-3"></div>
+
+    <main class="container">
+        <header class="hero">
+            <h1 class="gradient-text">Programmatic Title Engine</h1>
+            <p class="subtitle">Generate high-impact SEO, AEO, and GEO titles for any URL instantly.</p>
+        </header>
+
+        <section class="input-section glass-panel">
+            <form id="url-form">
+                <div class="input-row">
+                    <div class="input-wrapper url-wrapper" style="align-items: flex-start;">
+                        <i class="ph ph-link input-icon" style="margin-top: 1rem;"></i>
+                        <textarea id="urls-input" placeholder="Enter URLs (one per line)&#10;https://example.com/page1&#10;https://example.com/page2" required rows="3"></textarea>
+                    </div>
+                    <div class="input-wrapper select-wrapper" style="align-items: flex-start;">
+                        <i class="ph ph-faders input-icon" style="margin-top: 1rem;"></i>
+                        <select id="tone-select" class="tone-select">
+                            <option value="Default / Highly Engaging">Default / Engaging</option>
+                            <option value="Authoritative & Objective">Authoritative & Objective</option>
+                            <option value="Click-worthy & Urgent">Click-worthy & Urgent</option>
+                            <option value="Data-Driven & Analytical">Data-Driven & Analytical</option>
+                            <option value="B2B Professional">B2B Professional</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" id="generate-btn" class="full-width-btn">
+                    <span class="btn-text">Generate Titles & Meta Descriptions</span>
+                    <i class="ph ph-magic-wand"></i>
+                </button>
+            </form>
+            <div id="error-message" class="error-msg hidden"></div>
+        </section>
+
+        <div id="loading-state" class="state-container hidden">
+            <div class="spinner"></div>
+            <p>Analyzing content and crafting optimal titles...</p>
+        </div>
+
+        <section id="results-section" class="results-grid hidden">
+            <div class="action-bar" style="grid-column: 1 / -1; display: flex; justify-content: flex-end; margin-bottom: -1rem;">
+                <button id="download-csv-btn" class="csv-btn">
+                    <i class="ph ph-download-simple"></i>
+                    <span>Export to CSV</span>
+                </button>
+            </div>
+            
+            <!-- SEO Column -->
+            <div class="result-column glass-panel">
+                <div class="column-header">
+                    <div class="icon-box seo-icon"><i class="ph ph-magnifying-glass"></i></div>
+                    <h2>SEO Titles</h2>
+                    <span class="badge">Google Search</span>
+                </div>
+                <div class="info-text">Traditional, keyword-rich titles under 60 characters to maximize CTR on SERPs.</div>
+                <ul id="seo-list" class="title-list"></ul>
+            </div>
+
+            <!-- AEO Column -->
+            <div class="result-column glass-panel">
+                <div class="column-header">
+                    <div class="icon-box aeo-icon"><i class="ph ph-microphone-stage"></i></div>
+                    <h2>AEO Titles</h2>
+                    <span class="badge">Voice & Snippets</span>
+                </div>
+                <div class="info-text">Question-based titles optimized for voice search and featured snippets (Answer Engine Optimization).</div>
+                <ul id="aeo-list" class="title-list"></ul>
+            </div>
+
+            <!-- GEO Column -->
+            <div class="result-column glass-panel">
+                <div class="column-header">
+                    <div class="icon-box geo-icon"><i class="ph ph-robot"></i></div>
+                    <h2>GEO Titles</h2>
+                    <span class="badge">AI Overviews</span>
+                </div>
+                <div class="info-text">Authoritative titles designed to be cited by AI like ChatGPT and Google SGE (Generative Engine Optimization).</div>
+                <ul id="geo-list" class="title-list"></ul>
+            </div>
+
+            <!-- Programmatic SEO Column -->
+            <div class="result-column glass-panel">
+                <div class="column-header">
+                    <div class="icon-box pseo-icon"><i class="ph ph-brackets-curly"></i></div>
+                    <h2>Programmatic SEO</h2>
+                    <span class="badge">Long-Tail Titles</span>
+                </div>
+                <div class="info-text">Fully-written, ready-to-publish titles targeting highly specific variations (dates, niches, audiences).</div>
+                <ul id="pseo-list" class="title-list"></ul>
+            </div>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
