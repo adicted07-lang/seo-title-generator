@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard — SEO Title Pro</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <meta name="supabase-url" content="{{ supabase_url }}">
+    <meta name="supabase-anon-key" content="{{ supabase_anon_key }}">
+</head>
+<body>
+    <div class="glow-orb orb-1"></div>
+    <div class="glow-orb orb-2"></div>
+    <div class="glow-orb orb-3"></div>
+
+    <main class="container" style="max-width:1200px;">
+        <header class="hero" style="margin-bottom:2rem;">
+            <div class="hero-top-row">
+                <a href="/" style="text-decoration:none;">
+                    <button class="theme-toggle" title="Back to generator"><i class="ph ph-arrow-left"></i></button>
+                </a>
+                <div>
+                    <h1 class="gradient-text" style="font-size:2.5rem;">Dashboard</h1>
+                    <p class="subtitle" style="font-size:1rem;">Your generation history, tracked URLs, and insights.</p>
+                </div>
+                <div class="header-actions">
+                    <button id="theme-toggle" class="theme-toggle" title="Toggle light/dark mode"><i class="ph ph-moon"></i></button>
+                    <button id="logout-btn" class="auth-btn">Log Out</button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Stats Row -->
+        <div class="stats-row" id="stats-row">
+            <div class="stat-card glass-panel">
+                <div class="stat-icon" style="background:rgba(129,140,248,0.1);color:var(--accent-primary);"><i class="ph ph-lightning"></i></div>
+                <div class="stat-info">
+                    <div class="stat-value" id="stat-generations">0</div>
+                    <div class="stat-label">Generations</div>
+                </div>
+            </div>
+            <div class="stat-card glass-panel">
+                <div class="stat-icon" style="background:rgba(192,132,252,0.1);color:var(--accent-secondary);"><i class="ph ph-text-aa"></i></div>
+                <div class="stat-info">
+                    <div class="stat-value" id="stat-titles">0</div>
+                    <div class="stat-label">Titles Created</div>
+                </div>
+            </div>
+            <div class="stat-card glass-panel">
+                <div class="stat-icon" style="background:rgba(244,114,182,0.1);color:var(--accent-tertiary);"><i class="ph ph-globe"></i></div>
+                <div class="stat-info">
+                    <div class="stat-value" id="stat-urls">0</div>
+                    <div class="stat-label">Unique URLs</div>
+                </div>
+            </div>
+            <div class="stat-card glass-panel">
+                <div class="stat-icon" style="background:rgba(56,189,248,0.1);color:#38bdf8;"><i class="ph ph-trend-up"></i></div>
+                <div class="stat-info">
+                    <div class="stat-value" id="stat-tracked">0</div>
+                    <div class="stat-label">Tracked URLs</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Title Trend Tracker -->
+        <section class="glass-panel" style="margin-top:2rem;">
+            <div class="section-header" style="margin-bottom:1.5rem;">
+                <div style="display:flex;align-items:center;gap:1rem;">
+                    <div class="icon-box" style="background:rgba(16,185,129,0.1);color:#10b981;"><i class="ph ph-trend-up"></i></div>
+                    <h2 style="font-family:var(--font-heading);font-size:1.5rem;font-weight:600;">Title Trend Tracker</h2>
+                    <span class="badge">Monitor Changes</span>
+                </div>
+            </div>
+            <p class="info-text" style="margin-bottom:1rem;">Tracks how page titles change over time across your analyzed URLs.</p>
+            <div id="trend-list"></div>
+            <div id="trend-empty" class="hidden" style="text-align:center;padding:2rem;color:var(--text-secondary);">
+                <i class="ph ph-chart-line" style="font-size:2rem;display:block;margin-bottom:0.5rem;"></i>
+                Generate titles for URLs to start tracking their title changes.
+            </div>
+        </section>
+
+        <!-- Generation History -->
+        <section class="glass-panel" style="margin-top:2rem;">
+            <div class="section-header" style="margin-bottom:1.5rem;">
+                <div style="display:flex;align-items:center;gap:1rem;">
+                    <div class="icon-box" style="background:rgba(251,191,36,0.1);color:#fbbf24;"><i class="ph ph-clock-counter-clockwise"></i></div>
+                    <h2 style="font-family:var(--font-heading);font-size:1.5rem;font-weight:600;">Generation History</h2>
+                </div>
+            </div>
+            <div id="dash-history-list"></div>
+            <div id="dash-history-empty" class="hidden" style="text-align:center;padding:2rem;color:var(--text-secondary);">
+                <i class="ph ph-clock" style="font-size:2rem;display:block;margin-bottom:0.5rem;"></i>
+                No generations yet. Go generate some titles!
+            </div>
+        </section>
+
+        <!-- Not logged in state -->
+        <div id="dash-not-logged-in" class="hidden" style="text-align:center;padding:4rem 2rem;">
+            <div class="glass-panel" style="max-width:500px;margin:0 auto;">
+                <i class="ph ph-lock-simple" style="font-size:3rem;color:var(--accent-primary);display:block;margin-bottom:1rem;"></i>
+                <h2 style="font-family:var(--font-heading);font-size:1.5rem;margin-bottom:0.5rem;">Sign In Required</h2>
+                <p style="color:var(--text-secondary);margin-bottom:1.5rem;">Log in or sign up to access your dashboard, history, and trend tracking.</p>
+                <a href="/" style="color:var(--accent-primary);font-weight:600;text-decoration:none;">Go to Home</a>
+            </div>
+        </div>
+    </main>
+
+    <script src="{{ url_for('static', filename='dashboard.js') }}"></script>
+</body>
+</html>

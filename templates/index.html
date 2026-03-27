@@ -10,6 +10,9 @@
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <meta name="supabase-url" content="{{ supabase_url }}">
+    <meta name="supabase-anon-key" content="{{ supabase_anon_key }}">
 </head>
 <body>
     <div class="glow-orb orb-1"></div>
@@ -24,11 +27,48 @@
                     <h1 class="gradient-text">Programmatic Title Engine</h1>
                     <p class="subtitle">Generate high-impact SEO, AEO, and GEO titles for any URL instantly.</p>
                 </div>
-                <button id="theme-toggle" class="theme-toggle" title="Toggle light/dark mode">
-                    <i class="ph ph-moon"></i>
-                </button>
+                <div class="header-actions">
+                    <button id="theme-toggle" class="theme-toggle" title="Toggle light/dark mode">
+                        <i class="ph ph-moon"></i>
+                    </button>
+                    <!-- Auth buttons -->
+                    <div id="auth-logged-out" class="auth-buttons hidden">
+                        <button id="login-btn" class="auth-btn">Log In</button>
+                        <button id="signup-btn" class="auth-btn auth-btn-primary">Sign Up</button>
+                    </div>
+                    <div id="auth-logged-in" class="auth-buttons hidden">
+                        <a href="/dashboard" class="auth-btn" id="dashboard-link"><i class="ph ph-chart-bar"></i> Dashboard</a>
+                        <button id="logout-btn" class="auth-btn">Log Out</button>
+                    </div>
+                </div>
             </div>
         </header>
+
+        <!-- Auth Modal -->
+        <div id="auth-modal" class="modal-overlay hidden">
+            <div class="modal glass-panel">
+                <button id="modal-close" class="modal-close"><i class="ph ph-x"></i></button>
+                <h2 id="modal-title" class="modal-title">Log In</h2>
+                <form id="auth-form">
+                    <div class="input-wrapper" style="margin-bottom:1rem;">
+                        <i class="ph ph-envelope input-icon"></i>
+                        <input type="email" id="auth-email" placeholder="Email" required style="flex:1;background:transparent;border:none;color:var(--text-primary);font-size:1rem;font-family:var(--font-body);outline:none;padding:0.75rem 0;">
+                    </div>
+                    <div class="input-wrapper" style="margin-bottom:1rem;">
+                        <i class="ph ph-lock input-icon"></i>
+                        <input type="password" id="auth-password" placeholder="Password" required minlength="6" style="flex:1;background:transparent;border:none;color:var(--text-primary);font-size:1rem;font-family:var(--font-body);outline:none;padding:0.75rem 0;">
+                    </div>
+                    <div id="auth-error" class="error-msg hidden" style="margin-bottom:1rem;"></div>
+                    <button type="submit" id="auth-submit" class="full-width-btn" style="background:linear-gradient(135deg,var(--accent-primary),var(--accent-secondary));color:white;border:none;padding:0.85rem;border-radius:12px;font-size:1rem;font-weight:600;cursor:pointer;">
+                        <span id="auth-submit-text">Log In</span>
+                    </button>
+                </form>
+                <p class="modal-switch" style="text-align:center;margin-top:1rem;font-size:0.85rem;color:var(--text-secondary);">
+                    <span id="modal-switch-text">Don't have an account?</span>
+                    <a href="#" id="modal-switch-link" style="color:var(--accent-primary);text-decoration:none;font-weight:600;">Sign Up</a>
+                </p>
+            </div>
+        </div>
 
         <section class="input-section glass-panel">
             <form id="url-form">
@@ -105,7 +145,6 @@
                 </button>
             </div>
 
-            <!-- SEO Column -->
             <div class="result-column glass-panel">
                 <div class="column-header">
                     <div class="icon-box seo-icon"><i class="ph ph-magnifying-glass"></i></div>
@@ -116,37 +155,60 @@
                 <ul id="seo-list" class="title-list"></ul>
             </div>
 
-            <!-- AEO Column -->
             <div class="result-column glass-panel">
                 <div class="column-header">
                     <div class="icon-box aeo-icon"><i class="ph ph-microphone-stage"></i></div>
                     <h2>AEO Titles</h2>
                     <span class="badge">Voice & Snippets</span>
                 </div>
-                <div class="info-text">Question-based titles optimized for voice search and featured snippets (Answer Engine Optimization).</div>
+                <div class="info-text">Question-based titles optimized for voice search and featured snippets.</div>
                 <ul id="aeo-list" class="title-list"></ul>
             </div>
 
-            <!-- GEO Column -->
             <div class="result-column glass-panel">
                 <div class="column-header">
                     <div class="icon-box geo-icon"><i class="ph ph-robot"></i></div>
                     <h2>GEO Titles</h2>
                     <span class="badge">AI Overviews</span>
                 </div>
-                <div class="info-text">Authoritative titles designed to be cited by AI like ChatGPT and Google SGE (Generative Engine Optimization).</div>
+                <div class="info-text">Authoritative titles designed to be cited by AI like ChatGPT and Google SGE.</div>
                 <ul id="geo-list" class="title-list"></ul>
             </div>
 
-            <!-- Programmatic SEO Column -->
             <div class="result-column glass-panel">
                 <div class="column-header">
                     <div class="icon-box pseo-icon"><i class="ph ph-brackets-curly"></i></div>
                     <h2>Programmatic SEO</h2>
                     <span class="badge">Long-Tail Titles</span>
                 </div>
-                <div class="info-text">Fully-written, ready-to-publish titles targeting highly specific variations (dates, niches, audiences).</div>
+                <div class="info-text">Fully-written, ready-to-publish titles targeting highly specific variations.</div>
                 <ul id="pseo-list" class="title-list"></ul>
+            </div>
+        </section>
+
+        <!-- SERP Gap Analysis -->
+        <section id="gap-section" class="gap-section hidden">
+            <div class="glass-panel">
+                <div class="section-header">
+                    <div style="display:flex;align-items:center;gap:1rem;">
+                        <div class="icon-box" style="background:rgba(249,115,22,0.1);color:#f97316;"><i class="ph ph-chart-line-up"></i></div>
+                        <h2 style="font-family:var(--font-heading);font-size:1.5rem;font-weight:600;">SERP Gap Analysis</h2>
+                        <span class="badge">vs Competitors</span>
+                    </div>
+                    <div id="gap-loading" class="hidden" style="display:flex;align-items:center;gap:0.5rem;color:var(--text-secondary);font-size:0.85rem;">
+                        <i class="ph ph-spinner-gap ph-spin"></i> Analyzing gaps...
+                    </div>
+                </div>
+
+                <div id="gap-score-bar" class="gap-score-bar hidden" style="margin-top:1rem;">
+                    <div class="gap-score-label">Competitiveness Score</div>
+                    <div class="progress-track" style="height:14px;">
+                        <div id="gap-score-fill" class="progress-fill" style="width:0%;"></div>
+                    </div>
+                    <div id="gap-score-value" class="gap-score-value">0/100</div>
+                </div>
+
+                <div id="gap-results" class="gap-results" style="margin-top:1.5rem;"></div>
             </div>
         </section>
 
@@ -168,7 +230,7 @@
             </div>
         </section>
 
-        <!-- History -->
+        <!-- History (localStorage for guests, Supabase for logged-in) -->
         <section id="history-section" class="history-section hidden">
             <div class="glass-panel">
                 <div class="history-header">

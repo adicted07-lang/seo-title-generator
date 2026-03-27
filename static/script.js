@@ -10,22 +10,141 @@ document.addEventListener("DOMContentLoaded", () => {
     const historyList = document.getElementById("history-list");
     const clearHistoryBtn = document.getElementById("clear-history-btn");
     const themeToggle = document.getElementById("theme-toggle");
-
-    // Progress bar elements
     const progressSection = document.getElementById("progress-section");
     const progressBar = document.getElementById("progress-bar");
     const progressLabel = document.getElementById("progress-label");
     const progressPercent = document.getElementById("progress-percent");
     const progressDetail = document.getElementById("progress-detail");
-
-    // Competitor elements
     const competitorSection = document.getElementById("competitor-section");
     const competitorList = document.getElementById("competitor-list");
     const competitorQuery = document.getElementById("competitor-query");
     const competitorLoading = document.getElementById("competitor-loading");
+    const gapSection = document.getElementById("gap-section");
 
     let globalCsvData = [];
-    let lastGeneratedData = null; // for PDF export
+    let lastGeneratedData = null;
+    let lastCompetitorData = null;
+
+    // ── Supabase Init ──
+    const sbUrl = document.querySelector('meta[name="supabase-url"]')?.content;
+    const sbKey = document.querySelector('meta[name="supabase-anon-key"]')?.content;
+    let supabase = null;
+    let currentUser = null;
+
+    if (sbUrl && sbKey && sbUrl !== "" && sbKey !== "") {
+        supabase = window.supabase.createClient(sbUrl, sbKey);
+        initAuth();
+    } else {
+        document.getElementById("auth-logged-out")?.classList.add("hidden");
+        document.getElementById("auth-logged-in")?.classList.add("hidden");
+    }
+
+    async function initAuth() {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session) {
+            currentUser = session.user;
+            showLoggedIn();
+        } else {
+            showLoggedOut();
+        }
+
+        supabase.auth.onAuthStateChange((event, session) => {
+            if (session) {
+                currentUser = session.user;
+                showLoggedIn();
+            } else {
+                currentUser = null;
+                showLoggedOut();
+            }
+        });
+    }
+
+    function showLoggedIn() {
+        document.getElementById("auth-logged-out")?.classList.add("hidden");
+        document.getElementById("auth-logged-in")?.classList.remove("hidden");
+    }
+
+    function showLoggedOut() {
+        document.getElementById("auth-logged-out")?.classList.remove("hidden");
+        document.getElementById("auth-logged-in")?.classList.add("hidden");
+    }
+
+    // ── Auth Modal ──
+    const authModal = document.getElementById("auth-modal");
+    const authForm = document.getElementById("auth-form");
+    const authEmail = document.getElementById("auth-email");
+    const authPassword = document.getElementById("auth-password");
+    const authError = document.getElementById("auth-error");
+    const modalTitle = document.getElementById("modal-title");
+    const authSubmitText = document.getElementById("auth-submit-text");
+    const modalSwitchText = document.getElementById("modal-switch-text");
+    const modalSwitchLink = document.getElementById("modal-switch-link");
+    let authMode = "login";
+
+    document.getElementById("login-btn")?.addEventListener("click", () => {
+        authMode = "login";
+        modalTitle.textContent = "Log In";
+        authSubmitText.textContent = "Log In";
+        modalSwitchText.textContent = "Don't have an account?";
+        modalSwitchLink.textContent = "Sign Up";
+        authError.classList.add("hidden");
+        authModal.classList.remove("hidden");
+    });
+
+    document.getElementById("signup-btn")?.addEventListener("click", () => {
+        authMode = "signup";
+        modalTitle.textContent = "Sign Up";
+        authSubmitText.textContent = "Create Account";
+        modalSwitchText.textContent = "Already have an account?";
+        modalSwitchLink.textContent = "Log In";
+        authError.classList.add("hidden");
+        authModal.classList.remove("hidden");
+    });
+
+    document.getElementById("modal-close")?.addEventListener("click", () => authModal.classList.add("hidden"));
+    authModal?.addEventListener("click", (e) => { if (e.target === authModal) authModal.classList.add("hidden"); });
+
+    modalSwitchLink?.addEventListener("click", (e) => {
+        e.preventDefault();
+        authMode = authMode === "login" ? "signup" : "login";
+        modalTitle.textContent = authMode === "login" ? "Log In" : "Sign Up";
+        authSubmitText.textContent = authMode === "login" ? "Log In" : "Create Account";
+        modalSwitchText.textContent = authMode === "login" ? "Don't have an account?" : "Already have an account?";
+        modalSwitchLink.textContent = authMode === "login" ? "Sign Up" : "Log In";
+        authError.classList.add("hidden");
+    });
+
+    authForm?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        authError.classList.add("hidden");
+        const email = authEmail.value;
+        const password = authPassword.value;
+
+        try {
+            let result;
+            if (authMode === "signup") {
+                result = await supabase.auth.signUp({ email, password });
+            } else {
+                result = await supabase.auth.signInWithPassword({ email, password });
+            }
+
+            if (result.error) throw result.error;
+
+            authModal.classList.add("hidden");
+            authForm.reset();
+
+            if (authMode === "signup") {
+                alert("Account created! Check your email to confirm, then log in.");
+            }
+        } catch (err) {
+            authError.textContent = err.message || "Authentication failed.";
+            authError.classList.remove("hidden");
+        }
+    });
+
+    document.getElementById("logout-btn")?.addEventListener("click", async () => {
+        if (supabase) await supabase.auth.signOut();
+    });
 
     // ── Dark/Light Mode ──
     function applyTheme(theme) {
@@ -34,19 +153,15 @@ document.addEventListener("DOMContentLoaded", () => {
         const icon = themeToggle.querySelector("i");
         icon.className = theme === "light" ? "ph ph-sun" : "ph ph-moon";
     }
-
-    const savedTheme = localStorage.getItem("theme") || "dark";
-    applyTheme(savedTheme);
-
+    applyTheme(localStorage.getItem("theme") || "dark");
     themeToggle.addEventListener("click", () => {
         const current = document.documentElement.getAttribute("data-theme") || "dark";
         applyTheme(current === "dark" ? "light" : "dark");
     });
 
-    // Load history on page load
     renderHistory();
 
-    // ── Progress helpers ──
+    // ── Progress ──
     function showProgress(current, total, detail) {
         progressSection.classList.remove("hidden");
         const pct = Math.round((current / total) * 100);
@@ -55,16 +170,11 @@ document.addEventListener("DOMContentLoaded", () => {
         progressPercent.textContent = pct + "%";
         progressDetail.textContent = detail || "Analyzing content and crafting optimal titles...";
     }
+    function hideProgress() { progressSection.classList.add("hidden"); progressBar.style.width = "0%"; }
 
-    function hideProgress() {
-        progressSection.classList.add("hidden");
-        progressBar.style.width = "0%";
-    }
-
-    // ── Form submit ──
+    // ── Form Submit ──
     form.addEventListener("submit", async (e) => {
         e.preventDefault();
-
         const rawUrls = input.value;
         const urls = rawUrls.split("\n").map(u => u.trim()).filter(u => u);
         if (urls.length === 0) return;
@@ -72,22 +182,19 @@ document.addEventListener("DOMContentLoaded", () => {
         const toneValue = document.getElementById("tone-select").value;
         const languageValue = document.getElementById("language-select").value;
 
-        // Reset UI
         errorMsg.classList.add("hidden");
         resultsSection.classList.add("hidden");
         competitorSection.classList.add("hidden");
+        gapSection.classList.add("hidden");
         btn.disabled = true;
 
-        document.getElementById("seo-list").innerHTML = "";
-        document.getElementById("aeo-list").innerHTML = "";
-        document.getElementById("geo-list").innerHTML = "";
-        document.getElementById("pseo-list").innerHTML = "";
+        ["seo-list", "aeo-list", "geo-list", "pseo-list"].forEach(id => document.getElementById(id).innerHTML = "");
 
-        globalCsvData = [["URL", "Category", "Title", "Meta Description", "CTR Score", "Emotional Score", "Keyword Score"]];
+        globalCsvData = [["URL", "Category", "Title", "Meta Description", "CTR Score", "Emotional", "Keyword", "Predicted CTR", "Intent", "Freshness"]];
         lastGeneratedData = { urls: [], tone: toneValue, language: languageValue, entries: [] };
+        lastCompetitorData = null;
 
         let hasSuccess = false;
-
         showProgress(0, urls.length, "Starting...");
 
         for (let i = 0; i < urls.length; i++) {
@@ -101,12 +208,8 @@ document.addEventListener("DOMContentLoaded", () => {
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ url, tone: toneValue, language: languageValue })
                 });
-
                 const data = await response.json();
-
-                if (!response.ok) {
-                    throw new Error(data.error || `Error processing ${url}`);
-                }
+                if (!response.ok) throw new Error(data.error || `Error processing ${url}`);
 
                 appendToList("seo-list", data.seo_titles, url, "SEO");
                 appendToList("aeo-list", data.aeo_titles, url, "AEO");
@@ -118,41 +221,52 @@ document.addEventListener("DOMContentLoaded", () => {
                 lastGeneratedData.entries.push({ url, data });
 
                 saveToHistory(url, toneValue, languageValue, data);
+                saveToSupabase(url, toneValue, languageValue, data);
+                saveTitleSnapshot(url, data._page_meta);
 
             } catch (err) {
                 const ul = document.getElementById("seo-list");
                 const li = document.createElement("li");
                 li.className = "title-item";
-                li.innerHTML = `
-                    <div class="source-url" title="${url}">${escapeHtml(url)}</div>
-                    <div class="title-text" style="color:#ef4444;">Failed to generate titles</div>
-                    <div class="desc-text">${escapeHtml(err.message)}</div>
-                `;
+                li.innerHTML = `<div class="source-url" title="${url}">${escapeHtml(url)}</div><div class="title-text" style="color:#ef4444;">Failed to generate titles</div><div class="desc-text">${escapeHtml(err.message)}</div>`;
                 ul.appendChild(li);
                 hasSuccess = true;
             }
-
             showProgress(i + 1, urls.length, i + 1 === urls.length ? "Done!" : `Completed ${i + 1} of ${urls.length}...`);
         }
 
-        // Hide progress after a short delay
         setTimeout(hideProgress, 1500);
-
-        if (hasSuccess) {
-            resultsSection.classList.remove("hidden");
-        }
+        if (hasSuccess) resultsSection.classList.remove("hidden");
         btn.disabled = false;
         btn.innerHTML = `<span class="btn-text">Generate Titles & Meta Descriptions</span><i class="ph ph-magic-wand"></i>`;
-
         renderHistory();
 
-        // Fetch competitor analysis for the first URL
-        if (urls.length > 0) {
-            fetchCompetitors(urls[0]);
-        }
+        if (urls.length > 0) fetchCompetitors(urls[0]);
     });
 
-    // ── Competitor Analysis ──
+    // ── Save to Supabase ──
+    async function saveToSupabase(url, tone, language, data) {
+        if (!supabase || !currentUser) return;
+        const totalTitles = (data.seo_titles?.length || 0) + (data.aeo_titles?.length || 0) + (data.geo_titles?.length || 0) + (data.pseo_titles?.length || 0);
+        await supabase.from("generations").insert({
+            user_id: currentUser.id,
+            url, tone, language,
+            data: data,
+            total_titles: totalTitles
+        });
+    }
+
+    async function saveTitleSnapshot(url, pageMeta) {
+        if (!supabase || !currentUser || !pageMeta) return;
+        await supabase.from("title_snapshots").insert({
+            user_id: currentUser.id,
+            url,
+            page_title: pageMeta.current_title || "",
+            meta_description: pageMeta.current_description || ""
+        });
+    }
+
+    // ── Competitor + SERP Gap ──
     async function fetchCompetitors(url) {
         competitorSection.classList.remove("hidden");
         competitorLoading.classList.remove("hidden");
@@ -167,20 +281,17 @@ document.addEventListener("DOMContentLoaded", () => {
                 body: JSON.stringify({ url })
             });
             const data = await response.json();
-
             competitorLoading.classList.add("hidden");
 
-            if (data.error) {
-                competitorList.innerHTML = `<p style="color:#ef4444;">${escapeHtml(data.error)}</p>`;
-                return;
-            }
-
+            if (data.error) { competitorList.innerHTML = `<p style="color:#ef4444;">${escapeHtml(data.error)}</p>`; return; }
             competitorQuery.textContent = `Search query: "${data.query}"`;
 
             if (!data.competitors || data.competitors.length === 0) {
-                competitorList.innerHTML = `<p style="color:var(--text-secondary);">No competitor results found. Google may have blocked the request.</p>`;
+                competitorList.innerHTML = `<p style="color:var(--text-secondary);">No competitor results found.</p>`;
                 return;
             }
+
+            lastCompetitorData = data.competitors;
 
             data.competitors.forEach((comp, idx) => {
                 const item = document.createElement("div");
@@ -192,65 +303,140 @@ document.addEventListener("DOMContentLoaded", () => {
                         <div class="competitor-url">${escapeHtml(comp.url)}</div>
                         <div class="competitor-snippet">${escapeHtml(comp.snippet)}</div>
                     </div>
-                    <button class="copy-btn competitor-copy" title="Copy title">
-                        <i class="ph ph-copy"></i>
-                    </button>
+                    <button class="copy-btn competitor-copy" title="Copy title"><i class="ph ph-copy"></i></button>
                 `;
-
                 item.querySelector(".competitor-copy").addEventListener("click", () => {
                     navigator.clipboard.writeText(comp.title).then(() => {
                         const icon = item.querySelector(".competitor-copy i");
-                        icon.className = "ph ph-check";
-                        icon.style.color = "#4ade80";
+                        icon.className = "ph ph-check"; icon.style.color = "#4ade80";
                         setTimeout(() => { icon.className = "ph ph-copy"; icon.style.color = ""; }, 1500);
                     });
                 });
-
                 competitorList.appendChild(item);
             });
+
+            // Auto-trigger SERP gap analysis
+            if (lastGeneratedData && lastGeneratedData.entries.length > 0) {
+                fetchSerpGap(url);
+            }
         } catch (err) {
             competitorLoading.classList.add("hidden");
             competitorList.innerHTML = `<p style="color:#ef4444;">Failed to fetch competitors.</p>`;
         }
     }
 
-    // ── Append titles to list ──
+    async function fetchSerpGap(url) {
+        if (!lastCompetitorData || !lastGeneratedData) return;
+
+        gapSection.classList.remove("hidden");
+        const gapLoading = document.getElementById("gap-loading");
+        const gapResults = document.getElementById("gap-results");
+        const gapScoreBar = document.getElementById("gap-score-bar");
+        gapLoading.classList.remove("hidden");
+        gapLoading.style.display = "flex";
+        gapResults.innerHTML = "";
+        gapScoreBar.classList.add("hidden");
+
+        const entry = lastGeneratedData.entries.find(e => e.url === url) || lastGeneratedData.entries[0];
+        const genTitles = (entry.data.seo_titles || []).slice(0, 5).map(t => t.title || t);
+        const compTitles = lastCompetitorData.map(c => c.title);
+
+        try {
+            const response = await fetch("/api/serp-gap", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    generated_titles: genTitles,
+                    competitor_titles: compTitles,
+                    current_title: entry.data._page_meta?.current_title || ""
+                })
+            });
+            const data = await response.json();
+            gapLoading.classList.add("hidden");
+
+            if (data.error) { gapResults.innerHTML = `<p style="color:#ef4444;">${escapeHtml(data.error)}</p>`; return; }
+
+            // Score bar
+            const score = data.overall_gap_score || 0;
+            gapScoreBar.classList.remove("hidden");
+            document.getElementById("gap-score-fill").style.width = score + "%";
+            document.getElementById("gap-score-fill").style.background = score >= 70 ? "#22c55e" : score >= 40 ? "#eab308" : "#ef4444";
+            document.getElementById("gap-score-value").textContent = score + "/100";
+
+            let html = '<div class="gap-grid">';
+
+            if (data.missing_keywords?.length) {
+                html += `<div class="gap-card"><h3><i class="ph ph-magnifying-glass"></i> Missing Keywords</h3><div class="gap-tags">${data.missing_keywords.map(k => `<span class="gap-tag gap-tag-red">${escapeHtml(k)}</span>`).join("")}</div></div>`;
+            }
+            if (data.missing_emotional_triggers?.length) {
+                html += `<div class="gap-card"><h3><i class="ph ph-heart"></i> Missing Emotional Triggers</h3><div class="gap-tags">${data.missing_emotional_triggers.map(t => `<span class="gap-tag gap-tag-orange">${escapeHtml(t)}</span>`).join("")}</div></div>`;
+            }
+            if (data.competitor_patterns?.length) {
+                html += `<div class="gap-card"><h3><i class="ph ph-chart-bar"></i> Competitor Patterns</h3><ul class="gap-list">${data.competitor_patterns.map(p => `<li>${escapeHtml(p)}</li>`).join("")}</ul></div>`;
+            }
+            if (data.strengths?.length) {
+                html += `<div class="gap-card"><h3><i class="ph ph-check-circle"></i> Your Strengths</h3><ul class="gap-list gap-list-green">${data.strengths.map(s => `<li>${escapeHtml(s)}</li>`).join("")}</ul></div>`;
+            }
+            if (data.recommendations?.length) {
+                html += `<div class="gap-card gap-card-full"><h3><i class="ph ph-lightbulb"></i> Recommendations</h3><ul class="gap-list gap-list-blue">${data.recommendations.map(r => `<li>${escapeHtml(r)}</li>`).join("")}</ul></div>`;
+            }
+
+            html += "</div>";
+            gapResults.innerHTML = html;
+        } catch (err) {
+            gapLoading.classList.add("hidden");
+            gapResults.innerHTML = `<p style="color:#ef4444;">Failed to analyze SERP gaps.</p>`;
+        }
+    }
+
+    // ── Append titles ──
     function appendToList(listId, items, url, categoryName) {
         const ul = document.getElementById(listId);
-
         if (!items || !Array.isArray(items)) return;
 
         items.forEach(item => {
             const li = document.createElement("li");
             li.className = "title-item";
 
-            let titleText = typeof item === "string" ? item : (item.title || "No Title");
-            let descText = typeof item === "string" ? "Missing Meta Description" : (item.description || "No Description");
-            let ctrScore = item.ctr_score || 0;
-            let emotionalScore = item.emotional_score || 0;
-            let keywordScore = item.keyword_score || 0;
+            const titleText = typeof item === "string" ? item : (item.title || "No Title");
+            const descText = typeof item === "string" ? "" : (item.description || "No Description");
+            const ctrScore = item.ctr_score || 0;
+            const emotionalScore = item.emotional_score || 0;
+            const keywordScore = item.keyword_score || 0;
+            const predictedCtr = item.predicted_ctr_range || "-";
+            const isRecommended = item.recommended || false;
+            const intent = item.intent || "informational";
+            const freshnessScore = item.freshness_score || 0;
+            const freshnessNote = item.freshness_note || "";
 
-            const safeTitle = titleText.replace(/"/g, '""');
-            const safeDesc = descText.replace(/"/g, '""');
-            globalCsvData.push([url, categoryName, `"${safeTitle}"`, `"${safeDesc}"`, ctrScore, emotionalScore, keywordScore]);
+            globalCsvData.push([url, categoryName, `"${titleText.replace(/"/g, '""')}"`, `"${descText.replace(/"/g, '""')}"`, ctrScore, emotionalScore, keywordScore, predictedCtr, intent, freshnessScore]);
 
             const titleCount = titleText.length;
             const descCount = descText.length;
 
+            const intentColors = { informational: "#818cf8", transactional: "#22c55e", commercial: "#eab308", navigational: "#38bdf8" };
+            const intentColor = intentColors[intent] || "#818cf8";
+
             li.innerHTML = `
+                ${isRecommended ? '<div class="recommended-badge"><i class="ph ph-trophy"></i> Top Pick</div>' : ""}
                 <div class="source-url" title="${url}">${escapeHtml(url)}</div>
                 <div class="title-text">${escapeHtml(titleText)}</div>
                 <div class="desc-text">${escapeHtml(descText)}</div>
+                <div class="meta-tags">
+                    <span class="intent-tag" style="border-color:${intentColor};color:${intentColor};" title="Search Intent"><i class="ph ph-compass"></i> ${intent}</span>
+                    <span class="meta-tag" title="Predicted CTR on Google Page 1"><i class="ph ph-chart-line-up"></i> CTR: ${escapeHtml(predictedCtr)}</span>
+                    <span class="freshness-tag" style="border-color:${scoreColor(freshnessScore)};color:${scoreColor(freshnessScore)};" title="${escapeHtml(freshnessNote)}"><i class="ph ph-leaf"></i> Fresh: ${freshnessScore}</span>
+                </div>
                 <div class="score-row">
-                    <div class="score-pill score-ctr" title="Click-through rate potential">
+                    <div class="score-pill" title="Click-through rate potential">
                         <i class="ph ph-cursor-click"></i> CTR ${ctrScore}
                         <div class="score-bar-bg"><div class="score-bar-fill" style="width:${ctrScore}%;background:${scoreColor(ctrScore)}"></div></div>
                     </div>
-                    <div class="score-pill score-emotional" title="Emotional appeal">
+                    <div class="score-pill" title="Emotional appeal">
                         <i class="ph ph-heart"></i> Emotion ${emotionalScore}
                         <div class="score-bar-bg"><div class="score-bar-fill" style="width:${emotionalScore}%;background:${scoreColor(emotionalScore)}"></div></div>
                     </div>
-                    <div class="score-pill score-keyword" title="Keyword optimization">
+                    <div class="score-pill" title="Keyword optimization">
                         <i class="ph ph-key"></i> Keyword ${keywordScore}
                         <div class="score-bar-bg"><div class="score-bar-fill" style="width:${keywordScore}%;background:${scoreColor(keywordScore)}"></div></div>
                     </div>
@@ -260,29 +446,18 @@ document.addEventListener("DOMContentLoaded", () => {
                         <span title="Title Length">T: ${titleCount}</span> |
                         <span title="Description Length" class="${descCount > 155 ? "over-limit" : ""}">D: ${descCount}/155</span>
                     </div>
-                    <button class="copy-btn" title="Copy to clipboard">
-                        <i class="ph ph-copy"></i>
-                        <span>Copy All</span>
-                    </button>
+                    <button class="copy-btn" title="Copy to clipboard"><i class="ph ph-copy"></i><span>Copy All</span></button>
                 </div>
             `;
 
-            const copyBtn = li.querySelector(".copy-btn");
-            copyBtn.addEventListener("click", () => {
-                const textToCopy = `Title: ${titleText}\nDescription: ${descText}`;
-                navigator.clipboard.writeText(textToCopy).then(() => {
-                    const icon = copyBtn.querySelector("i");
-                    const text = copyBtn.querySelector("span");
-                    icon.className = "ph ph-check";
-                    icon.style.color = "#4ade80";
-                    text.textContent = "Copied!";
-                    text.style.color = "#4ade80";
-                    setTimeout(() => {
-                        icon.className = "ph ph-copy";
-                        icon.style.color = "";
-                        text.textContent = "Copy All";
-                        text.style.color = "";
-                    }, 2000);
+            if (isRecommended) li.classList.add("recommended");
+
+            li.querySelector(".copy-btn").addEventListener("click", () => {
+                navigator.clipboard.writeText(`Title: ${titleText}\nDescription: ${descText}`).then(() => {
+                    const icon = li.querySelector(".copy-btn i");
+                    const text = li.querySelector(".copy-btn span");
+                    icon.className = "ph ph-check"; icon.style.color = "#4ade80"; text.textContent = "Copied!"; text.style.color = "#4ade80";
+                    setTimeout(() => { icon.className = "ph ph-copy"; icon.style.color = ""; text.textContent = "Copy All"; text.style.color = ""; }, 2000);
                 });
             });
 
@@ -297,15 +472,12 @@ document.addEventListener("DOMContentLoaded", () => {
         return "#ef4444";
     }
 
-    // ── History ──
-    function getHistory() {
-        try { return JSON.parse(localStorage.getItem("seo_title_history") || "[]"); } catch { return []; }
-    }
+    // ── History (localStorage) ──
+    function getHistory() { try { return JSON.parse(localStorage.getItem("seo_title_history") || "[]"); } catch { return []; } }
 
     function saveToHistory(url, tone, language, data) {
         const history = getHistory();
-        const totalTitles = (data.seo_titles?.length || 0) + (data.aeo_titles?.length || 0) +
-            (data.geo_titles?.length || 0) + (data.pseo_titles?.length || 0);
+        const totalTitles = (data.seo_titles?.length || 0) + (data.aeo_titles?.length || 0) + (data.geo_titles?.length || 0) + (data.pseo_titles?.length || 0);
         history.unshift({ url, tone, language, data, totalTitles, timestamp: new Date().toISOString() });
         if (history.length > 50) history.length = 50;
         localStorage.setItem("seo_title_history", JSON.stringify(history));
@@ -314,15 +486,12 @@ document.addEventListener("DOMContentLoaded", () => {
     function renderHistory() {
         const history = getHistory();
         if (history.length === 0) { historySection.classList.add("hidden"); return; }
-
         historySection.classList.remove("hidden");
         historyList.innerHTML = "";
 
         history.forEach((entry, index) => {
             const date = new Date(entry.timestamp);
-            const timeStr = date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) +
-                " at " + date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-
+            const timeStr = date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) + " at " + date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
             const item = document.createElement("div");
             item.className = "history-item";
             item.innerHTML = `
@@ -343,25 +512,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
             item.querySelector(".history-view-btn").addEventListener("click", () => {
                 const d = entry.data;
-                document.getElementById("seo-list").innerHTML = "";
-                document.getElementById("aeo-list").innerHTML = "";
-                document.getElementById("geo-list").innerHTML = "";
-                document.getElementById("pseo-list").innerHTML = "";
-                globalCsvData = [["URL", "Category", "Title", "Meta Description", "CTR Score", "Emotional Score", "Keyword Score"]];
+                ["seo-list", "aeo-list", "geo-list", "pseo-list"].forEach(id => document.getElementById(id).innerHTML = "");
+                globalCsvData = [["URL", "Category", "Title", "Meta Description", "CTR Score", "Emotional", "Keyword", "Predicted CTR", "Intent", "Freshness"]];
                 lastGeneratedData = { urls: [entry.url], tone: entry.tone, language: entry.language, entries: [{ url: entry.url, data: d }] };
-
                 appendToList("seo-list", d.seo_titles, entry.url, "SEO");
                 appendToList("aeo-list", d.aeo_titles, entry.url, "AEO");
                 appendToList("geo-list", d.geo_titles, entry.url, "GEO");
                 appendToList("pseo-list", d.pseo_titles, entry.url, "Programmatic SEO");
-
                 resultsSection.classList.remove("hidden");
                 resultsSection.scrollIntoView({ behavior: "smooth" });
             });
 
             item.querySelector(".history-delete-btn").addEventListener("click", () => {
-                const h = getHistory();
-                h.splice(index, 1);
+                const h = getHistory(); h.splice(index, 1);
                 localStorage.setItem("seo_title_history", JSON.stringify(h));
                 renderHistory();
             });
@@ -370,36 +533,26 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    clearHistoryBtn.addEventListener("click", () => {
-        localStorage.removeItem("seo_title_history");
-        renderHistory();
-    });
+    clearHistoryBtn.addEventListener("click", () => { localStorage.removeItem("seo_title_history"); renderHistory(); });
 
     // ── CSV Export ──
     downloadCsvBtn.addEventListener("click", () => {
         let csvContent = "";
         globalCsvData.forEach(row => { csvContent += row.join(",") + "\n"; });
         const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-        const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
-        link.setAttribute("href", url);
-        link.setAttribute("download", "seo_titles_export.csv");
-        link.style.visibility = "hidden";
-        document.body.appendChild(link);
+        link.href = URL.createObjectURL(blob);
+        link.download = "seo_titles_export.csv";
         link.click();
-        document.body.removeChild(link);
     });
 
     // ── PDF Export ──
     downloadPdfBtn.addEventListener("click", () => {
         if (!lastGeneratedData || lastGeneratedData.entries.length === 0) return;
-
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-
         const pageW = doc.internal.pageSize.getWidth();
 
-        // Header
         doc.setFillColor(15, 15, 25);
         doc.rect(0, 0, pageW, 28, "F");
         doc.setTextColor(168, 139, 250);
@@ -414,72 +567,49 @@ document.addEventListener("DOMContentLoaded", () => {
 
         lastGeneratedData.entries.forEach(entry => {
             const { url, data } = entry;
-
             doc.setTextColor(130, 140, 248);
             doc.setFontSize(11);
             doc.setFont("helvetica", "bold");
             doc.text(`URL: ${url}`, 14, yPos);
             yPos += 6;
 
-            const categories = [
+            [
                 { name: "SEO Titles", items: data.seo_titles, color: [129, 140, 248] },
                 { name: "AEO Titles", items: data.aeo_titles, color: [192, 132, 252] },
                 { name: "GEO Titles", items: data.geo_titles, color: [244, 114, 182] },
                 { name: "Programmatic SEO", items: data.pseo_titles, color: [56, 189, 248] }
-            ];
-
-            categories.forEach(cat => {
+            ].forEach(cat => {
                 if (!cat.items || cat.items.length === 0) return;
-
-                const tableData = cat.items.map((item, idx) => {
-                    const t = typeof item === "string" ? item : (item.title || "");
-                    const d = typeof item === "string" ? "" : (item.description || "");
-                    const ctr = item.ctr_score || "-";
-                    const emo = item.emotional_score || "-";
-                    const kw = item.keyword_score || "-";
-                    return [idx + 1, t, d, ctr, emo, kw];
-                });
+                const tableData = cat.items.map((item, idx) => [
+                    idx + 1,
+                    typeof item === "string" ? item : (item.title || ""),
+                    typeof item === "string" ? "" : (item.description || ""),
+                    item.ctr_score || "-", item.emotional_score || "-", item.keyword_score || "-",
+                    item.predicted_ctr_range || "-", item.intent || "-", item.freshness_score || "-"
+                ]);
 
                 doc.autoTable({
                     startY: yPos,
-                    head: [[{ content: cat.name, colSpan: 6, styles: { fillColor: cat.color, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 10 } }],
-                        ["#", "Title", "Description", "CTR", "Emotion", "Keyword"]],
+                    head: [[{ content: cat.name, colSpan: 9, styles: { fillColor: cat.color, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 10 } }],
+                        ["#", "Title", "Description", "CTR", "Emo", "KW", "Est. CTR", "Intent", "Fresh"]],
                     body: tableData,
                     theme: "grid",
-                    styles: { fontSize: 7.5, cellPadding: 2, textColor: [60, 60, 60] },
-                    headStyles: { fillColor: [40, 40, 55], textColor: [200, 200, 220], fontSize: 7.5 },
-                    columnStyles: {
-                        0: { cellWidth: 8 },
-                        1: { cellWidth: 70 },
-                        2: { cellWidth: 120 },
-                        3: { cellWidth: 16, halign: "center" },
-                        4: { cellWidth: 18, halign: "center" },
-                        5: { cellWidth: 18, halign: "center" }
-                    },
+                    styles: { fontSize: 6.5, cellPadding: 1.5, textColor: [60, 60, 60] },
+                    headStyles: { fillColor: [40, 40, 55], textColor: [200, 200, 220], fontSize: 6.5 },
+                    columnStyles: { 0: { cellWidth: 6 }, 1: { cellWidth: 55 }, 2: { cellWidth: 90 }, 3: { cellWidth: 12, halign: "center" }, 4: { cellWidth: 12, halign: "center" }, 5: { cellWidth: 12, halign: "center" }, 6: { cellWidth: 22, halign: "center" }, 7: { cellWidth: 22, halign: "center" }, 8: { cellWidth: 12, halign: "center" } },
                     margin: { left: 14, right: 14 }
                 });
 
-                yPos = doc.lastAutoTable.finalY + 6;
-
-                if (yPos > doc.internal.pageSize.getHeight() - 20) {
-                    doc.addPage();
-                    yPos = 14;
-                }
+                yPos = doc.lastAutoTable.finalY + 5;
+                if (yPos > doc.internal.pageSize.getHeight() - 20) { doc.addPage(); yPos = 14; }
             });
-
             yPos += 4;
         });
 
         doc.save("seo_titles_report.pdf");
     });
 
-    // ── Util ──
     function escapeHtml(unsafe) {
-        return unsafe.toString()
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;")
-            .replace(/'/g, "&#039;");
+        return unsafe.toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
     }
 });
