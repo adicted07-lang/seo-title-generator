@@ -317,7 +317,7 @@ Exactly 4 articles. 600-800 words each. Return ONLY the JSON, no other text."""
                 "max_tokens": 16000,
                 "messages": [{"role": "user", "content": prompt}],
             },
-            timeout=55,
+            timeout=50,
         )
         api_response.raise_for_status()
         resp_data = api_response.json()
