@@ -727,7 +727,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         (data.articles || []).forEach((article, idx) => {
             const intentColor = intentColors[article.search_intent] || "#818cf8";
-            const renderedContent = typeof marked !== "undefined" && marked.parse ? marked.parse(article.content || "") : (article.content || "").replace(/\n/g, "<br>");
+            const renderedContent = escapeHtml(article.content || "").replace(/\n/g, "<br>");
 
             const card = document.createElement("div");
             card.className = "article-card";

@@ -291,15 +291,26 @@ Angle: {angle}
 {language_instruction}
 
 Requirements: 600-800 words, informative, optimized for SEO/AEO/GEO/E-E-A-T.
-Use proper ## and ### markdown headings, bullet points, bold text for key data.
+
+FORMATTING RULES:
+- Do NOT use any markdown. No ##, ###, **, *, or any markdown syntax.
+- Use plain text only.
+- Separate sections with a blank line.
+- Use section titles as plain text on their own line (no special formatting).
+- Use simple dashes (-) for lists.
+
+TITLE RULES:
+- The title must be highly engaging, click-worthy, and emotionally compelling.
+- Use power words, numbers, or curiosity hooks.
+- Examples of good titles: "Why 73% of Companies Are Switching to X", "The Hidden Truth About X Nobody Talks About", "X Is Changing Forever — Here's What You Need to Know"
 
 Return ONLY valid JSON:
 {{
-    "title": "SEO title under 60 chars",
+    "title": "Engaging click-worthy title under 60 chars",
     "meta_description": "under 155 chars",
     "target_keywords": ["kw1", "kw2", "kw3"],
     "search_intent": "informational",
-    "content": "Full article in markdown",
+    "content": "Full article in plain text, no markdown",
     "word_count": 700,
     "eeat_signals": "Brief E-E-A-T note"
 }}"""
