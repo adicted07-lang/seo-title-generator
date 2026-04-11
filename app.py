@@ -6,6 +6,7 @@ from urllib.parse import quote_plus, urlparse
 from bs4 import BeautifulSoup
 from flask import Flask, request, jsonify, render_template
 import google.generativeai as genai
+import anthropic
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -18,6 +19,9 @@ if GOOGLE_API_KEY:
     genai.configure(api_key=GOOGLE_API_KEY)
 else:
     app.logger.warning("GEMINI_API_KEY is not set.")
+
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
+claude_client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY) if ANTHROPIC_API_KEY else None
 
 SUPABASE_URL = os.getenv("SUPABASE_URL", "")
 SUPABASE_ANON_KEY = os.getenv("SUPABASE_ANON_KEY", "")
@@ -274,38 +278,49 @@ def generate_articles():
 
     if not topic:
         return jsonify({"error": "A topic or title is required."}), 400
-    if not GOOGLE_API_KEY:
-        return jsonify({"error": "GEMINI_API_KEY is not configured on the server."}), 500
+    if not claude_client:
+        return jsonify({"error": "ANTHROPIC_API_KEY is not configured on the server."}), 500
 
     language_instruction = f"IMPORTANT: ALL articles MUST be written in {language}." if language != "English" else ""
 
-    prompt = f"""
-    Generate 4 high-quality SEO articles on: {topic}
-    {language_instruction}
+    prompt = f"""Generate 4 high-quality SEO articles on: {topic}
+{language_instruction}
 
-    Each article: 600-800 words, different angle, optimized for SEO/AEO/GEO/E-E-A-T.
-    Include proper headings, data points, and actionable insights.
+Each article: 600-800 words, different angle, optimized for SEO/AEO/GEO/E-E-A-T.
+Include proper headings, data points, and actionable insights.
 
-    Return JSON:
-    {{
-        "topic": "{topic}",
-        "articles": [
-            {{
-                "title": "SEO title under 60 chars",
-                "meta_description": "under 155 chars",
-                "target_keywords": ["kw1", "kw2", "kw3"],
-                "search_intent": "informational",
-                "content": "Full article with markdown headings and formatting",
-                "word_count": 700,
-                "eeat_signals": "Brief E-E-A-T note"
-            }}
-        ]
-    }}
-    Exactly 4 articles. 600-800 words each.
-    """
+Return ONLY valid JSON with this structure:
+{{
+    "topic": "{topic}",
+    "articles": [
+        {{
+            "title": "SEO title under 60 chars",
+            "meta_description": "under 155 chars",
+            "target_keywords": ["kw1", "kw2", "kw3"],
+            "search_intent": "informational",
+            "content": "Full article with markdown ## and ### headings",
+            "word_count": 700,
+            "eeat_signals": "Brief E-E-A-T note"
+        }}
+    ]
+}}
+Exactly 4 articles. 600-800 words each. Return ONLY the JSON, no other text."""
 
     try:
-        result = call_gemini_json(prompt, max_tokens=32000)
+        response = claude_client.messages.create(
+            model="claude-haiku-4-5-20251001",
+            max_tokens=16000,
+            messages=[{"role": "user", "content": prompt}]
+        )
+        raw_text = response.content[0].text.strip()
+        # Strip markdown code fences if present
+        if raw_text.startswith("```json"):
+            raw_text = raw_text[7:]
+        elif raw_text.startswith("```"):
+            raw_text = raw_text[3:]
+        if raw_text.endswith("```"):
+            raw_text = raw_text[:-3]
+        result = json.loads(raw_text.strip())
         return jsonify(result)
     except json.JSONDecodeError as e:
         app.logger.error(f"JSON decode error for articles: {str(e)}")
