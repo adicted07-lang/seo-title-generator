@@ -10,6 +10,7 @@
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <meta name="supabase-url" content="{{ supabase_url }}">
     <meta name="supabase-anon-key" content="{{ supabase_anon_key }}">
@@ -70,14 +71,27 @@
             </div>
         </div>
 
+        <!-- Mode Toggle -->
+        <div class="mode-toggle-wrapper">
+            <div class="mode-toggle">
+                <button class="mode-btn active" data-mode="titles">
+                    <i class="ph ph-text-aa"></i> Title Generator
+                </button>
+                <button class="mode-btn" data-mode="articles">
+                    <i class="ph ph-article"></i> Article Generator
+                </button>
+                <div class="mode-slider"></div>
+            </div>
+        </div>
+
         <section class="input-section glass-panel">
             <form id="url-form">
                 <div class="input-row">
                     <div class="input-wrapper url-wrapper" style="align-items: flex-start;">
-                        <i class="ph ph-link input-icon" style="margin-top: 1rem;"></i>
+                        <i class="ph ph-link input-icon" id="input-mode-icon" style="margin-top: 1rem;"></i>
                         <textarea id="urls-input" placeholder="Enter URLs (one per line)&#10;https://example.com/page1&#10;https://example.com/page2" required rows="3"></textarea>
                     </div>
-                    <div class="input-wrapper select-wrapper" style="align-items: flex-start;">
+                    <div class="input-wrapper select-wrapper" style="align-items: flex-start;" id="tone-wrapper">
                         <i class="ph ph-faders input-icon" style="margin-top: 1rem;"></i>
                         <select id="tone-select" class="tone-select">
                             <option value="Default / Highly Engaging">Default / Engaging</option>
@@ -184,6 +198,25 @@
                 <div class="info-text">Fully-written, ready-to-publish titles targeting highly specific variations.</div>
                 <ul id="pseo-list" class="title-list"></ul>
             </div>
+        </section>
+
+        <!-- Articles Results -->
+        <section id="articles-section" class="articles-section hidden">
+            <div class="articles-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;">
+                <div style="display:flex;align-items:center;gap:1rem;">
+                    <div class="icon-box" style="background:rgba(34,197,94,0.1);color:#22c55e;"><i class="ph ph-article"></i></div>
+                    <div>
+                        <h2 style="font-family:var(--font-heading);font-size:1.5rem;font-weight:600;">Generated Articles</h2>
+                        <p id="articles-topic" style="font-size:0.85rem;color:var(--text-secondary);margin-top:0.25rem;"></p>
+                    </div>
+                </div>
+                <div style="display:flex;gap:0.5rem;">
+                    <button id="copy-all-articles-btn" class="csv-btn">
+                        <i class="ph ph-copy"></i> <span>Copy All</span>
+                    </button>
+                </div>
+            </div>
+            <div id="articles-grid" class="articles-grid"></div>
         </section>
 
         <!-- SERP Gap Analysis -->

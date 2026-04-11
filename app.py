@@ -263,5 +263,75 @@ def serp_gap_analysis():
         return jsonify({"error": "Failed to analyze SERP gaps."}), 500
 
 
+@app.route("/api/generate-articles", methods=["POST"])
+def generate_articles():
+    data = request.json
+    topic = data.get("topic", "").strip()
+    language = data.get("language", "English")
+
+    if not topic:
+        return jsonify({"error": "A topic or title is required."}), 400
+    if not GOOGLE_API_KEY:
+        return jsonify({"error": "GEMINI_API_KEY is not configured on the server."}), 500
+
+    language_instruction = f"IMPORTANT: ALL articles MUST be written in {language}." if language != "English" else ""
+
+    prompt = f"""
+    You are an expert SEO content strategist and writer. Your task is to generate 6 high-quality, Google-rankable articles on the following topic:
+
+    TOPIC: {topic}
+
+    {language_instruction}
+
+    REQUIREMENTS FOR EACH ARTICLE:
+    - Length: 600-800 words (strictly enforced)
+    - Must be super informative, factual, and provide genuine value to readers
+    - Written at a professional level that Google would consider high-quality content
+    - Each article should target a DIFFERENT angle/subtopic of the main topic
+
+    OPTIMIZATION CRITERIA:
+    1. SEO: Include primary and secondary keywords naturally. Use proper heading structure (H2, H3). Write compelling meta descriptions.
+    2. AEO (Answer Engine Optimization): Include clear, direct answers to common questions. Structure content for featured snippets and voice search.
+    3. GEO (Generative Engine Optimization): Write authoritative, citation-worthy content that AI systems (ChatGPT, Google SGE) would reference.
+    4. E-E-A-T (Experience, Expertise, Authoritativeness, Trustworthiness): Demonstrate first-hand experience and deep expertise. Include specific data, statistics, and actionable insights.
+
+    FOR EACH ARTICLE, PROVIDE:
+    - "title": SEO-optimized title (under 60 chars)
+    - "meta_description": compelling meta description (under 155 chars)
+    - "target_keywords": array of 3-5 target keywords
+    - "search_intent": "informational", "transactional", "commercial", or "navigational"
+    - "content": the full article in markdown format with proper H2/H3 headings, bullet points where appropriate, and a strong conclusion
+    - "word_count": actual word count of the content
+    - "eeat_signals": brief description of E-E-A-T signals present in the article
+
+    Return valid JSON:
+    {{
+        "topic": "{topic}",
+        "articles": [
+            {{
+                "title": "...",
+                "meta_description": "...",
+                "target_keywords": ["...", "..."],
+                "search_intent": "...",
+                "content": "...",
+                "word_count": 0,
+                "eeat_signals": "..."
+            }}
+        ]
+    }}
+
+    IMPORTANT: Generate exactly 6 articles. Each must be 600-800 words. Use markdown formatting in the content field.
+    """
+
+    try:
+        result = call_gemini_json(prompt)
+        return jsonify(result)
+    except json.JSONDecodeError:
+        return jsonify({"error": "The AI generated malformed content. Please try again!"}), 500
+    except Exception as e:
+        app.logger.error(f"Error generating articles: {str(e)}")
+        return jsonify({"error": "Failed to communicate with the AI engine."}), 500
+
+
 if __name__ == "__main__":
     app.run(debug=True, port=5001)

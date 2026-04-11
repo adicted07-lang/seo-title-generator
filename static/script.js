@@ -21,9 +21,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const competitorLoading = document.getElementById("competitor-loading");
     const gapSection = document.getElementById("gap-section");
 
+    const articlesSection = document.getElementById("articles-section");
+    const articlesGrid = document.getElementById("articles-grid");
+    const articlesTopic = document.getElementById("articles-topic");
+    const copyAllArticlesBtn = document.getElementById("copy-all-articles-btn");
+
     let globalCsvData = [];
     let lastGeneratedData = null;
     let lastCompetitorData = null;
+    let currentMode = "titles";
+    let lastArticlesData = null;
 
     // ── Supabase Init ──
     const sbUrl = document.querySelector('meta[name="supabase-url"]')?.content;
@@ -159,6 +166,36 @@ document.addEventListener("DOMContentLoaded", () => {
         applyTheme(current === "dark" ? "light" : "dark");
     });
 
+    // ── Mode Toggle ──
+    const modeToggle = document.querySelector(".mode-toggle");
+    const modeBtns = document.querySelectorAll(".mode-btn");
+    const inputIcon = document.getElementById("input-mode-icon");
+    const toneWrapper = document.getElementById("tone-wrapper");
+
+    modeBtns.forEach(btn => {
+        btn.addEventListener("click", () => {
+            const mode = btn.dataset.mode;
+            currentMode = mode;
+            modeBtns.forEach(b => b.classList.remove("active"));
+            btn.classList.add("active");
+            modeToggle.setAttribute("data-active", mode);
+
+            if (mode === "articles") {
+                input.placeholder = "Enter a topic or title for article generation\ne.g. Healthcare Facilities Management Market Trends 2026";
+                input.rows = 2;
+                inputIcon.className = "ph ph-article input-icon";
+                toneWrapper.style.display = "none";
+                document.querySelector("#generate-btn .btn-text").textContent = "Generate 6 SEO Articles";
+            } else {
+                input.placeholder = "Enter URLs (one per line)\nhttps://example.com/page1\nhttps://example.com/page2";
+                input.rows = 3;
+                inputIcon.className = "ph ph-link input-icon";
+                toneWrapper.style.display = "";
+                document.querySelector("#generate-btn .btn-text").textContent = "Generate Titles & Meta Descriptions";
+            }
+        });
+    });
+
     renderHistory();
 
     // ── Progress ──
@@ -175,6 +212,11 @@ document.addEventListener("DOMContentLoaded", () => {
     // ── Form Submit ──
     form.addEventListener("submit", async (e) => {
         e.preventDefault();
+
+        if (currentMode === "articles") {
+            return handleArticleGeneration();
+        }
+
         const rawUrls = input.value;
         const urls = rawUrls.split("\n").map(u => u.trim()).filter(u => u);
         if (urls.length === 0) return;
@@ -184,6 +226,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         errorMsg.classList.add("hidden");
         resultsSection.classList.add("hidden");
+        articlesSection.classList.add("hidden");
         competitorSection.classList.add("hidden");
         gapSection.classList.add("hidden");
         btn.disabled = true;
@@ -607,6 +650,121 @@ document.addEventListener("DOMContentLoaded", () => {
         });
 
         doc.save("seo_titles_report.pdf");
+    });
+
+    // ── Article Generation ──
+    async function handleArticleGeneration() {
+        const topic = input.value.trim();
+        if (!topic) return;
+
+        const languageValue = document.getElementById("language-select").value;
+
+        errorMsg.classList.add("hidden");
+        resultsSection.classList.add("hidden");
+        articlesSection.classList.add("hidden");
+        competitorSection.classList.add("hidden");
+        gapSection.classList.add("hidden");
+        btn.disabled = true;
+
+        showProgress(0, 1, "Generating 6 SEO-optimized articles...");
+        btn.innerHTML = '<i class="ph ph-spinner-gap ph-spin"></i> <span class="btn-text">Generating articles...</span>';
+
+        try {
+            const response = await fetch("/api/generate-articles", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ topic, language: languageValue })
+            });
+
+            showProgress(1, 1, "Done!");
+
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || "Failed to generate articles");
+
+            lastArticlesData = data;
+            renderArticles(data);
+        } catch (err) {
+            errorMsg.textContent = err.message;
+            errorMsg.classList.remove("hidden");
+        }
+
+        setTimeout(hideProgress, 1500);
+        btn.disabled = false;
+        btn.innerHTML = '<span class="btn-text">Generate 6 SEO Articles</span><i class="ph ph-magic-wand"></i>';
+    }
+
+    function renderArticles(data) {
+        articlesGrid.innerHTML = "";
+        articlesTopic.textContent = `Topic: ${data.topic || ""}`;
+        articlesSection.classList.remove("hidden");
+
+        const intentColors = { informational: "#818cf8", transactional: "#22c55e", commercial: "#eab308", navigational: "#38bdf8" };
+
+        (data.articles || []).forEach((article, idx) => {
+            const intentColor = intentColors[article.search_intent] || "#818cf8";
+            const renderedContent = typeof marked !== "undefined" && marked.parse ? marked.parse(article.content || "") : (article.content || "").replace(/\n/g, "<br>");
+
+            const card = document.createElement("div");
+            card.className = "article-card";
+            card.innerHTML = `
+                <div class="article-card-header">
+                    <div class="article-card-number">${idx + 1}</div>
+                    <div class="article-card-title">${escapeHtml(article.title || "")}</div>
+                </div>
+                <div class="article-card-meta">
+                    ${(article.target_keywords || []).map(k => `<span class="article-keyword-tag">${escapeHtml(k)}</span>`).join("")}
+                    <span class="article-intent-tag" style="border-color:${intentColor};color:${intentColor};">${escapeHtml(article.search_intent || "informational")}</span>
+                    <span class="article-word-count"><i class="ph ph-text-align-left"></i> ${article.word_count || "~700"} words</span>
+                </div>
+                <div class="article-card-body">
+                    <div class="article-content">${renderedContent}</div>
+                </div>
+                <div class="article-card-footer">
+                    <div class="eeat-note"><i class="ph ph-seal-check"></i> ${escapeHtml(article.eeat_signals || "")}</div>
+                    <div class="article-card-actions">
+                        <button class="article-action-btn expand-btn" title="Expand/Collapse"><i class="ph ph-arrows-out-simple"></i> Expand</button>
+                        <button class="article-action-btn copy-article-btn" title="Copy article"><i class="ph ph-copy"></i> Copy</button>
+                    </div>
+                </div>
+            `;
+
+            const expandBtn = card.querySelector(".expand-btn");
+            expandBtn.addEventListener("click", () => {
+                const body = card.querySelector(".article-card-body");
+                body.classList.toggle("expanded");
+                const isExpanded = body.classList.contains("expanded");
+                expandBtn.innerHTML = isExpanded
+                    ? '<i class="ph ph-arrows-in-simple"></i> Collapse'
+                    : '<i class="ph ph-arrows-out-simple"></i> Expand';
+            });
+
+            const copyBtn = card.querySelector(".copy-article-btn");
+            copyBtn.addEventListener("click", () => {
+                const text = `# ${article.title}\n\n${article.meta_description}\n\nKeywords: ${(article.target_keywords || []).join(", ")}\n\n${article.content}`;
+                navigator.clipboard.writeText(text).then(() => {
+                    copyBtn.innerHTML = '<i class="ph ph-check"></i> Copied!';
+                    copyBtn.style.color = "#22c55e";
+                    setTimeout(() => { copyBtn.innerHTML = '<i class="ph ph-copy"></i> Copy'; copyBtn.style.color = ""; }, 2000);
+                });
+            });
+
+            articlesGrid.appendChild(card);
+        });
+
+        articlesSection.scrollIntoView({ behavior: "smooth" });
+    }
+
+    // Copy all articles
+    copyAllArticlesBtn?.addEventListener("click", () => {
+        if (!lastArticlesData || !lastArticlesData.articles) return;
+        const allText = lastArticlesData.articles.map((a, i) =>
+            `# Article ${i + 1}: ${a.title}\nMeta: ${a.meta_description}\nKeywords: ${(a.target_keywords || []).join(", ")}\n\n${a.content}`
+        ).join("\n\n---\n\n");
+        navigator.clipboard.writeText(allText).then(() => {
+            const span = copyAllArticlesBtn.querySelector("span");
+            span.textContent = "Copied!";
+            setTimeout(() => { span.textContent = "Copy All"; }, 2000);
+        });
     });
 
     function escapeHtml(unsafe) {
