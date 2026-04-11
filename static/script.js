@@ -666,7 +666,7 @@ document.addEventListener("DOMContentLoaded", () => {
         gapSection.classList.add("hidden");
         btn.disabled = true;
 
-        showProgress(0, 1, "Generating 6 SEO-optimized articles...");
+        showProgress(0, 1, "Generating 6 SEO-optimized articles (this may take 30-60 seconds)...");
         btn.innerHTML = '<i class="ph ph-spinner-gap ph-spin"></i> <span class="btn-text">Generating articles...</span>';
 
         try {

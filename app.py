@@ -86,8 +86,11 @@ def scrape_google_results(query, num_results=10):
     return results
 
 
-def call_gemini_json(prompt):
-    model = genai.GenerativeModel("gemini-2.5-flash", generation_config={"response_mime_type": "application/json"})
+def call_gemini_json(prompt, max_tokens=8192):
+    model = genai.GenerativeModel("gemini-2.5-flash", generation_config={
+        "response_mime_type": "application/json",
+        "max_output_tokens": max_tokens
+    })
     response = model.generate_content(prompt)
     raw_text = response.text.strip()
     if raw_text.startswith("```json"):
@@ -274,63 +277,78 @@ def generate_articles():
     if not GOOGLE_API_KEY:
         return jsonify({"error": "GEMINI_API_KEY is not configured on the server."}), 500
 
-    language_instruction = f"IMPORTANT: ALL articles MUST be written in {language}." if language != "English" else ""
+    language_instruction = f"IMPORTANT: The article MUST be written in {language}." if language != "English" else ""
 
-    prompt = f"""
-    You are an expert SEO content strategist and writer. Your task is to generate 6 high-quality, Google-rankable articles on the following topic:
+    # Generate articles one at a time for reliability
+    angles_prompt = f"""
+    You are an expert SEO content strategist. For the topic below, suggest 6 unique article angles/subtopics that would each make a standalone, Google-rankable article.
 
     TOPIC: {topic}
 
-    {language_instruction}
-
-    REQUIREMENTS FOR EACH ARTICLE:
-    - Length: 600-800 words (strictly enforced)
-    - Must be super informative, factual, and provide genuine value to readers
-    - Written at a professional level that Google would consider high-quality content
-    - Each article should target a DIFFERENT angle/subtopic of the main topic
-
-    OPTIMIZATION CRITERIA:
-    1. SEO: Include primary and secondary keywords naturally. Use proper heading structure (H2, H3). Write compelling meta descriptions.
-    2. AEO (Answer Engine Optimization): Include clear, direct answers to common questions. Structure content for featured snippets and voice search.
-    3. GEO (Generative Engine Optimization): Write authoritative, citation-worthy content that AI systems (ChatGPT, Google SGE) would reference.
-    4. E-E-A-T (Experience, Expertise, Authoritativeness, Trustworthiness): Demonstrate first-hand experience and deep expertise. Include specific data, statistics, and actionable insights.
-
-    FOR EACH ARTICLE, PROVIDE:
-    - "title": SEO-optimized title (under 60 chars)
-    - "meta_description": compelling meta description (under 155 chars)
-    - "target_keywords": array of 3-5 target keywords
-    - "search_intent": "informational", "transactional", "commercial", or "navigational"
-    - "content": the full article in markdown format with proper H2/H3 headings, bullet points where appropriate, and a strong conclusion
-    - "word_count": actual word count of the content
-    - "eeat_signals": brief description of E-E-A-T signals present in the article
-
-    Return valid JSON:
-    {{
-        "topic": "{topic}",
-        "articles": [
-            {{
-                "title": "...",
-                "meta_description": "...",
-                "target_keywords": ["...", "..."],
-                "search_intent": "...",
-                "content": "...",
-                "word_count": 0,
-                "eeat_signals": "..."
-            }}
-        ]
-    }}
-
-    IMPORTANT: Generate exactly 6 articles. Each must be 600-800 words. Use markdown formatting in the content field.
+    Return JSON: {{"angles": ["angle 1 description", "angle 2 description", ...]}}
+    Exactly 6 angles. Each should be specific and different from the others.
     """
 
     try:
-        result = call_gemini_json(prompt)
-        return jsonify(result)
-    except json.JSONDecodeError:
-        return jsonify({"error": "The AI generated malformed content. Please try again!"}), 500
+        angles_data = call_gemini_json(angles_prompt)
+        angles = angles_data.get("angles", [])[:6]
     except Exception as e:
-        app.logger.error(f"Error generating articles: {str(e)}")
-        return jsonify({"error": "Failed to communicate with the AI engine."}), 500
+        app.logger.error(f"Error generating angles: {str(e)}")
+        # Fallback angles
+        angles = [
+            f"Overview and fundamentals of {topic}",
+            f"Key trends and developments in {topic}",
+            f"Best practices and strategies for {topic}",
+            f"Common challenges and solutions in {topic}",
+            f"Future outlook and predictions for {topic}",
+            f"Expert guide to getting started with {topic}",
+        ]
+
+    articles = []
+    for i, angle in enumerate(angles):
+        article_prompt = f"""
+        You are an expert SEO content writer. Write ONE high-quality, Google-rankable article.
+
+        MAIN TOPIC: {topic}
+        SPECIFIC ANGLE: {angle}
+        {language_instruction}
+
+        REQUIREMENTS:
+        - Length: 600-800 words
+        - Super informative, factual, genuine value
+        - Professional quality that Google would rank highly
+
+        OPTIMIZATION:
+        - SEO: Natural keywords, proper H2/H3 headings
+        - AEO: Clear answers for voice search and featured snippets
+        - GEO: Authoritative content for AI citation
+        - E-E-A-T: Demonstrate expertise with data, statistics, actionable insights
+
+        IMPORTANT FOR JSON: In the content field, use \\n for newlines. Do NOT use actual newline characters inside JSON string values.
+
+        Return valid JSON with exactly this structure:
+        {{
+            "title": "SEO title under 60 chars",
+            "meta_description": "meta description under 155 chars",
+            "target_keywords": ["keyword1", "keyword2", "keyword3"],
+            "search_intent": "informational",
+            "content": "Full article with markdown headings (## and ###) using \\n for line breaks",
+            "word_count": 700,
+            "eeat_signals": "Brief E-E-A-T description"
+        }}
+        """
+
+        try:
+            article = call_gemini_json(article_prompt, max_tokens=4096)
+            articles.append(article)
+        except Exception as e:
+            app.logger.error(f"Error generating article {i+1}: {str(e)}")
+            continue
+
+    if not articles:
+        return jsonify({"error": "Failed to generate any articles. Please try again."}), 500
+
+    return jsonify({"topic": topic, "articles": articles})
 
 
 if __name__ == "__main__":
