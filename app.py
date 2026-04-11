@@ -21,7 +21,6 @@ else:
     app.logger.warning("GEMINI_API_KEY is not set.")
 
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
-claude_client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY) if ANTHROPIC_API_KEY else None
 
 SUPABASE_URL = os.getenv("SUPABASE_URL", "")
 SUPABASE_ANON_KEY = os.getenv("SUPABASE_ANON_KEY", "")
@@ -278,7 +277,7 @@ def generate_articles():
 
     if not topic:
         return jsonify({"error": "A topic or title is required."}), 400
-    if not claude_client:
+    if not ANTHROPIC_API_KEY:
         return jsonify({"error": "ANTHROPIC_API_KEY is not configured on the server."}), 500
 
     language_instruction = f"IMPORTANT: ALL articles MUST be written in {language}." if language != "English" else ""
@@ -307,7 +306,8 @@ Return ONLY valid JSON with this structure:
 Exactly 4 articles. 600-800 words each. Return ONLY the JSON, no other text."""
 
     try:
-        response = claude_client.messages.create(
+        client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
+        response = client.messages.create(
             model="claude-haiku-4-5-20251001",
             max_tokens=16000,
             messages=[{"role": "user", "content": prompt}]
