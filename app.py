@@ -268,41 +268,41 @@ def serp_gap_analysis():
         return jsonify({"error": "Failed to analyze SERP gaps."}), 500
 
 
-@app.route("/api/generate-articles", methods=["POST"])
-def generate_articles():
+@app.route("/api/generate-article", methods=["POST"])
+def generate_single_article():
+    """Generate a single article - called multiple times from frontend."""
     data = request.json
     topic = data.get("topic", "").strip()
+    angle = data.get("angle", "").strip()
+    article_num = data.get("article_num", 1)
     language = data.get("language", "English")
 
     if not topic:
-        return jsonify({"error": "A topic or title is required."}), 400
+        return jsonify({"error": "A topic is required."}), 400
     if not ANTHROPIC_API_KEY:
         return jsonify({"error": "ANTHROPIC_API_KEY is not configured on the server."}), 500
 
-    language_instruction = f"IMPORTANT: ALL articles MUST be written in {language}." if language != "English" else ""
+    language_instruction = f"Write the article in {language}." if language != "English" else ""
 
-    prompt = f"""Generate 4 high-quality SEO articles on: {topic}
+    prompt = f"""Write one high-quality, Google-rankable article.
+
+Topic: {topic}
+Angle: {angle}
 {language_instruction}
 
-Each article: 600-800 words, different angle, optimized for SEO/AEO/GEO/E-E-A-T.
-Include proper headings, data points, and actionable insights.
+Requirements: 600-800 words, informative, optimized for SEO/AEO/GEO/E-E-A-T.
+Use proper ## and ### markdown headings, bullet points, bold text for key data.
 
-Return ONLY valid JSON with this structure:
+Return ONLY valid JSON:
 {{
-    "topic": "{topic}",
-    "articles": [
-        {{
-            "title": "SEO title under 60 chars",
-            "meta_description": "under 155 chars",
-            "target_keywords": ["kw1", "kw2", "kw3"],
-            "search_intent": "informational",
-            "content": "Full article with markdown ## and ### headings",
-            "word_count": 700,
-            "eeat_signals": "Brief E-E-A-T note"
-        }}
-    ]
-}}
-Exactly 4 articles. 600-800 words each. Return ONLY the JSON, no other text."""
+    "title": "SEO title under 60 chars",
+    "meta_description": "under 155 chars",
+    "target_keywords": ["kw1", "kw2", "kw3"],
+    "search_intent": "informational",
+    "content": "Full article in markdown",
+    "word_count": 700,
+    "eeat_signals": "Brief E-E-A-T note"
+}}"""
 
     try:
         api_response = requests.post(
@@ -314,10 +314,10 @@ Exactly 4 articles. 600-800 words each. Return ONLY the JSON, no other text."""
             },
             json={
                 "model": "claude-haiku-4-5-20251001",
-                "max_tokens": 16000,
+                "max_tokens": 4096,
                 "messages": [{"role": "user", "content": prompt}],
             },
-            timeout=50,
+            timeout=30,
         )
         api_response.raise_for_status()
         resp_data = api_response.json()
@@ -331,12 +331,39 @@ Exactly 4 articles. 600-800 words each. Return ONLY the JSON, no other text."""
         result = json.loads(raw_text.strip())
         return jsonify(result)
     except json.JSONDecodeError as e:
-        app.logger.error(f"JSON decode error for articles: {str(e)}")
-        return jsonify({"error": "The AI generated malformed content. Please try again!"}), 500
+        app.logger.error(f"JSON decode error for article {article_num}: {str(e)}")
+        return jsonify({"error": "Malformed AI response. Retry."}), 500
     except Exception as e:
-        error_msg = str(e)
-        app.logger.error(f"Error generating articles: {error_msg}")
-        return jsonify({"error": f"Generation failed: {error_msg}"}), 500
+        app.logger.error(f"Error generating article {article_num}: {str(e)}")
+        return jsonify({"error": f"Failed: {str(e)}"}), 500
+
+
+@app.route("/api/generate-angles", methods=["POST"])
+def generate_angles():
+    """Generate article angles for a topic."""
+    data = request.json
+    topic = data.get("topic", "").strip()
+
+    if not topic:
+        return jsonify({"error": "A topic is required."}), 400
+    if not GOOGLE_API_KEY:
+        return jsonify({"error": "GEMINI_API_KEY is not configured."}), 500
+
+    prompt = f"""Suggest 4 unique article angles for: {topic}
+Each angle should be a specific, different subtopic that makes a standalone article.
+Return JSON: {{"angles": ["angle 1", "angle 2", "angle 3", "angle 4"]}}"""
+
+    try:
+        result = call_gemini_json(prompt)
+        return jsonify(result)
+    except Exception as e:
+        # Fallback angles
+        return jsonify({"angles": [
+            f"Complete overview and fundamentals of {topic}",
+            f"Key trends and market developments in {topic}",
+            f"Best practices and strategies for {topic}",
+            f"Future outlook and predictions for {topic}",
+        ]})
 
 
 if __name__ == "__main__":

@@ -666,23 +666,48 @@ document.addEventListener("DOMContentLoaded", () => {
         gapSection.classList.add("hidden");
         btn.disabled = true;
 
-        showProgress(0, 1, "Generating 4 SEO-optimized articles (this may take 20-40 seconds)...");
+        showProgress(0, 4, "Getting article angles...");
         btn.innerHTML = '<i class="ph ph-spinner-gap ph-spin"></i> <span class="btn-text">Generating articles...</span>';
 
         try {
-            const response = await fetch("/api/generate-articles", {
+            // Step 1: Get angles
+            const anglesResp = await fetch("/api/generate-angles", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ topic, language: languageValue })
+                body: JSON.stringify({ topic })
             });
+            const anglesData = await anglesResp.json();
+            const angles = anglesData.angles || [];
 
-            showProgress(1, 1, "Done!");
+            // Step 2: Generate articles one by one
+            const articles = [];
+            for (let i = 0; i < angles.length; i++) {
+                showProgress(i, angles.length, `Writing article ${i + 1} of ${angles.length}: ${angles[i].substring(0, 50)}...`);
 
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.error || "Failed to generate articles");
+                try {
+                    const resp = await fetch("/api/generate-article", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ topic, angle: angles[i], article_num: i + 1, language: languageValue })
+                    });
+                    const article = await resp.json();
+                    if (resp.ok && !article.error) {
+                        articles.push(article);
+                        // Show articles as they come in
+                        lastArticlesData = { topic, articles };
+                        renderArticles(lastArticlesData);
+                    }
+                } catch (err) {
+                    console.error(`Article ${i + 1} failed:`, err);
+                }
+            }
 
-            lastArticlesData = data;
-            renderArticles(data);
+            showProgress(angles.length, angles.length, "Done!");
+
+            if (articles.length === 0) throw new Error("Failed to generate any articles. Please try again.");
+
+            lastArticlesData = { topic, articles };
+            renderArticles(lastArticlesData);
         } catch (err) {
             errorMsg.textContent = err.message;
             errorMsg.classList.remove("hidden");
