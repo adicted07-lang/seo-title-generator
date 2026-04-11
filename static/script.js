@@ -185,7 +185,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 input.rows = 2;
                 inputIcon.className = "ph ph-article input-icon";
                 toneWrapper.style.display = "none";
-                document.querySelector("#generate-btn .btn-text").textContent = "Generate 6 SEO Articles";
+                document.querySelector("#generate-btn .btn-text").textContent = "Generate 4 SEO Articles";
             } else {
                 input.placeholder = "Enter URLs (one per line)\nhttps://example.com/page1\nhttps://example.com/page2";
                 input.rows = 3;
@@ -666,7 +666,7 @@ document.addEventListener("DOMContentLoaded", () => {
         gapSection.classList.add("hidden");
         btn.disabled = true;
 
-        showProgress(0, 1, "Generating 6 SEO-optimized articles (this may take 30-60 seconds)...");
+        showProgress(0, 1, "Generating 4 SEO-optimized articles (this may take 20-40 seconds)...");
         btn.innerHTML = '<i class="ph ph-spinner-gap ph-spin"></i> <span class="btn-text">Generating articles...</span>';
 
         try {
@@ -690,7 +690,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         setTimeout(hideProgress, 1500);
         btn.disabled = false;
-        btn.innerHTML = '<span class="btn-text">Generate 6 SEO Articles</span><i class="ph ph-magic-wand"></i>';
+        btn.innerHTML = '<span class="btn-text">Generate 4 SEO Articles</span><i class="ph ph-magic-wand"></i>';
     }
 
     function renderArticles(data) {

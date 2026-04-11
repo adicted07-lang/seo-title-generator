@@ -280,17 +280,13 @@ def generate_articles():
     language_instruction = f"IMPORTANT: ALL articles MUST be written in {language}." if language != "English" else ""
 
     prompt = f"""
-    You are an expert SEO content strategist and writer. Generate 6 high-quality, Google-rankable articles on this topic:
-
-    TOPIC: {topic}
+    Generate 4 high-quality SEO articles on: {topic}
     {language_instruction}
 
-    Each article MUST:
-    - Be 600-800 words, super informative, factual
-    - Target a DIFFERENT angle/subtopic
-    - Be optimized for SEO (natural keywords, H2/H3 headings), AEO (clear answers for voice search), GEO (authoritative for AI citation), and E-E-A-T (expertise, data, actionable insights)
+    Each article: 600-800 words, different angle, optimized for SEO/AEO/GEO/E-E-A-T.
+    Include proper headings, data points, and actionable insights.
 
-    Return a JSON object with this exact structure:
+    Return JSON:
     {{
         "topic": "{topic}",
         "articles": [
@@ -299,28 +295,25 @@ def generate_articles():
                 "meta_description": "under 155 chars",
                 "target_keywords": ["kw1", "kw2", "kw3"],
                 "search_intent": "informational",
-                "content": "Full article text with markdown ## and ### headings. Use bullet points and bold text for key points.",
+                "content": "Full article with markdown headings and formatting",
                 "word_count": 700,
                 "eeat_signals": "Brief E-E-A-T note"
             }}
         ]
     }}
-
-    CRITICAL RULES:
-    - Exactly 6 article objects in the articles array
-    - Each article content must be 600-800 words
-    - All JSON strings must be properly escaped
+    Exactly 4 articles. 600-800 words each.
     """
 
     try:
-        result = call_gemini_json(prompt, max_tokens=65536)
+        result = call_gemini_json(prompt, max_tokens=32000)
         return jsonify(result)
     except json.JSONDecodeError as e:
         app.logger.error(f"JSON decode error for articles: {str(e)}")
         return jsonify({"error": "The AI generated malformed content. Please try again!"}), 500
     except Exception as e:
-        app.logger.error(f"Error generating articles: {str(e)}")
-        return jsonify({"error": f"Failed to generate articles: {str(e)}"}), 500
+        error_msg = str(e)
+        app.logger.error(f"Error generating articles: {error_msg}")
+        return jsonify({"error": f"Generation failed: {error_msg}"}), 500
 
 
 if __name__ == "__main__":
