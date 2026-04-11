@@ -6,7 +6,6 @@ from urllib.parse import quote_plus, urlparse
 from bs4 import BeautifulSoup
 from flask import Flask, request, jsonify, render_template
 import google.generativeai as genai
-import anthropic
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -306,14 +305,23 @@ Return ONLY valid JSON with this structure:
 Exactly 4 articles. 600-800 words each. Return ONLY the JSON, no other text."""
 
     try:
-        client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
-        response = client.messages.create(
-            model="claude-haiku-4-5-20251001",
-            max_tokens=16000,
-            messages=[{"role": "user", "content": prompt}]
+        api_response = requests.post(
+            "https://api.anthropic.com/v1/messages",
+            headers={
+                "x-api-key": ANTHROPIC_API_KEY,
+                "anthropic-version": "2023-06-01",
+                "content-type": "application/json",
+            },
+            json={
+                "model": "claude-haiku-4-5-20251001",
+                "max_tokens": 16000,
+                "messages": [{"role": "user", "content": prompt}],
+            },
+            timeout=55,
         )
-        raw_text = response.content[0].text.strip()
-        # Strip markdown code fences if present
+        api_response.raise_for_status()
+        resp_data = api_response.json()
+        raw_text = resp_data["content"][0]["text"].strip()
         if raw_text.startswith("```json"):
             raw_text = raw_text[7:]
         elif raw_text.startswith("```"):
